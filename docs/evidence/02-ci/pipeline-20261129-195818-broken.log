@@ -1,0 +1,32 @@
+Pipeline run 20261129-195818 version=v2
+=== [19:58:18] GATE: 1 secret scan (gitleaks) ===
+[90m2:28PM[0m [32mINF[0m scan completed in 245ms
+[90m2:28PM[0m [32mINF[0m no leaks found
+    PASS (2s)
+=== [19:58:20] GATE: 2 unit tests ===
+test_regression (test_injected_failure.InjectedRegression.test_regression) ... FAIL
+test_clamped (test_logic.ErrorRateTests.test_clamped) ... ok
+test_invalid_is_zero (test_logic.ErrorRateTests.test_invalid_is_zero) ... ok
+test_should_fail_uses_threshold (test_logic.ErrorRateTests.test_should_fail_uses_threshold) ... ok
+test_valid_value (test_logic.ErrorRateTests.test_valid_value) ... ok
+test_render (test_logic.MetricsTests.test_render) ... ok
+test_ok (test_logic.NoteValidationTests.test_ok) ... ok
+test_rejects_bad_payloads (test_logic.NoteValidationTests.test_rejects_bad_payloads) ... ok
+test_empty_secret (test_logic.SecretTests.test_empty_secret) ... ok
+test_fingerprint_does_not_leak (test_logic.SecretTests.test_fingerprint_does_not_leak) ... ok
+
+======================================================================
+FAIL: test_regression (test_injected_failure.InjectedRegression.test_regression)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\Lenovo\OneDrive\Desktop\lab 4\tests\unit\test_injected_failure.py", line 4, in test_regression
+    self.assertEqual(1 + 1, 3, "simulated regression introduced by a developer")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 3 : simulated regression introduced by a developer
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.006s
+
+FAILED (failures=1)
+    FAIL (1s) -> pipeline stopped, deployment BLOCKED
+RESULT: FAILED at gate '2 unit tests'

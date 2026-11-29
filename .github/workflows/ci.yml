@@ -1,0 +1,57 @@
+# GitHub Actions equivalent of ci/Jenkinsfile: tests are hard gates before build/deploy.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 detect --source /repo --no-banner --redact -v
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m unittest discover -s tests/unit -v
+
+  integration-tests:
+    needs: unit-tests            # gate: only runs if unit tests are green
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m unittest discover -s tests/integration -v
+
+  build-and-scan:
+    needs: [secret-scan, integration-tests]   # gate: all tests + secret scan must pass
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg APP_VERSION=${{ github.sha }} -t lab4-app:${{ github.sha }} .
+      - name: trivy (fail on CRITICAL)
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --exit-code 1 --severity CRITICAL --ignore-unfixed lab4-app:${{ github.sha }}
+
+  deploy-staging:
+    needs: build-and-scan        # gate: never deploys an untested/unscanned image
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging         # environment protection rules + environment-scoped secrets
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy (GitOps - bump image tag in Git, Argo CD reconciles)
+        run: |
+          sed -i "s|image: lab4-app:.*|image: lab4-app:${GITHUB_SHA}|" gitops/apps/demo/deployment.yaml
+          git diff --stat

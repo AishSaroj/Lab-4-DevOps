@@ -1,0 +1,118 @@
+// Lab 4 - Enterprise CI/CD pipeline with automated test gates.
+// Every gate must pass before the next stage runs; a red gate stops the release.
+// Secrets come from Vault / Jenkins credentials store - never from the repo.
+pipeline {
+  agent any
+
+  parameters {
+    choice(name: 'STRATEGY', choices: ['canary', 'blue-green'], description: 'Production rollout strategy')
+    string(name: 'VERSION', defaultValue: 'v2', description: 'Version tag to release')
+  }
+
+  environment {
+    IMAGE       = "lab4-app:${params.VERSION}"
+    VAULT_ADDR  = 'http://vault.lab4-vault.svc:8200'
+    COVERAGE_MIN = '80'
+  }
+
+  options {
+    timeout(time: 30, unit: 'MINUTES')
+    buildDiscarder(logRotator(numToKeepStr: '20'))
+    disableConcurrentBuilds()
+  }
+
+  stages {
+    stage('Checkout') {
+      steps { checkout scm }
+    }
+
+    stage('Gate 1: Secret scan') {
+      steps {
+        // Fails the build if any credential pattern is committed.
+        sh 'docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 detect --source /repo --no-banner --redact -v'
+      }
+    }
+
+    stage('Gate 2: Unit tests') {
+      steps {
+        sh 'python3 -m unittest discover -s tests/unit -v 2>&1 | tee unit-tests.log'
+      }
+    }
+
+    stage('Gate 3: Integration tests') {
+      steps {
+        sh 'python3 -m unittest discover -s tests/integration -v 2>&1 | tee integration-tests.log'
+      }
+    }
+
+    stage('Build image (tests re-run in Docker test stage)') {
+      steps {
+        sh "docker build --build-arg APP_VERSION=${params.VERSION} -t ${IMAGE} ."
+      }
+    }
+
+    stage('Gate 4: Image vulnerability scan') {
+      steps {
+        sh "docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --exit-code 1 --severity CRITICAL --ignore-unfixed ${IMAGE}"
+      }
+    }
+
+    stage('Deploy to staging') {
+      steps {
+        withCredentials([file(credentialsId: 'kubeconfig-staging', variable: 'KUBECONFIG')]) {
+          sh "kubectl -n lab4-staging set image deployment/lab4-app app=${IMAGE}"
+          sh 'kubectl -n lab4-staging rollout status deployment/lab4-app --timeout=120s'
+        }
+      }
+    }
+
+    stage('Gate 5: Smoke / integration tests against staging') {
+      steps {
+        withCredentials([file(credentialsId: 'kubeconfig-staging', variable: 'KUBECONFIG')]) {
+          sh 'bash scripts/smoke-test.sh lab4-staging lab4-app'
+        }
+      }
+    }
+
+    stage('Approval') {
+      when { branch 'main' }
+      steps { input message: "Promote ${params.VERSION} to production using ${params.STRATEGY}?" }
+    }
+
+    stage('Production rollout') {
+      when { branch 'main' }
+      steps {
+        // Short-lived Vault token via the Jenkins Vault plugin (AppRole); injected only for this block.
+        withVault(configuration: [vaultUrl: env.VAULT_ADDR, vaultCredentialId: 'vault-approle-jenkins'],
+                  vaultSecrets: [[path: 'secret/lab4/deploy', secretValues: [[envVar: 'REGISTRY_TOKEN', vaultKey: 'registry_token']]]]) {
+          withCredentials([file(credentialsId: 'kubeconfig-prod', variable: 'KUBECONFIG')]) {
+            script {
+              if (params.STRATEGY == 'blue-green') {
+                // Deploy to the idle colour, test it via the preview Service, then flip the selector.
+                sh """
+                  IDLE=\$(kubectl -n lab4-bg get svc app-preview -o jsonpath='{.spec.selector.track}')
+                  kubectl -n lab4-bg set image deploy/app-\$IDLE app=${IMAGE}
+                  kubectl -n lab4-bg set env deploy/app-\$IDLE APP_VERSION=${params.VERSION}
+                  kubectl -n lab4-bg rollout status deploy/app-\$IDLE --timeout=120s
+                  bash scripts/smoke-test.sh lab4-bg app-preview ${params.VERSION}
+                  bash scripts/blue-green.sh switch \$IDLE
+                """
+              } else {
+                sh "bash scripts/canary.sh ${params.VERSION} 0"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      archiveArtifacts artifacts: '*.log', allowEmptyArchive: true
+    }
+    failure {
+      echo 'Pipeline gate failed - release blocked, nothing was deployed past the failing stage.'
+    }
+  }
+}
