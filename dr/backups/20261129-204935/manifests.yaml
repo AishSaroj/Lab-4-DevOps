@@ -1,0 +1,200 @@
+apiVersion: v1
+items:
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "1"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"name":"app","namespace":"lab4-dr-primary"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"lab4-dr"}},"strategy":{"type":"Recreate"},"template":{"metadata":{"labels":{"app":"lab4-dr"}},"spec":{"containers":[{"env":[{"name":"APP_COLOR","value":"primary"},{"name":"DATA_DIR","value":"/data"}],"image":"lab4-app:v2","imagePullPolicy":"IfNotPresent","livenessProbe":{"httpGet":{"path":"/health","port":8080},"periodSeconds":5},"name":"app","ports":[{"containerPort":8080}],"readinessProbe":{"httpGet":{"path":"/ready","port":8080},"periodSeconds":2},"volumeMounts":[{"mountPath":"/data","name":"data"}]}],"securityContext":{"fsGroup":10001},"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"app-data"}}]}}}}
+    creationTimestamp: "2026-11-29T15:19:22Z"
+    generation: 1
+    name: app
+    namespace: lab4-dr-primary
+    resourceVersion: "17410"
+    uid: ebb3bfc1-cdba-4765-8d8c-d87bb95d6963
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: lab4-dr
+    strategy:
+      type: Recreate
+    template:
+      metadata:
+        labels:
+          app: lab4-dr
+      spec:
+        containers:
+        - env:
+          - name: APP_COLOR
+            value: primary
+          - name: DATA_DIR
+            value: /data
+          image: lab4-app:v2
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: 8080
+              scheme: HTTP
+            periodSeconds: 5
+            successThreshold: 1
+            timeoutSeconds: 1
+          name: app
+          ports:
+          - containerPort: 8080
+            protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /ready
+              port: 8080
+              scheme: HTTP
+            periodSeconds: 2
+            successThreshold: 1
+            timeoutSeconds: 1
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /data
+            name: data
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext:
+          fsGroup: 10001
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: app-data
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-11-29T15:19:22Z"
+      lastUpdateTime: "2026-11-29T15:19:25Z"
+      message: ReplicaSet "app-5ff48c66fd" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    - lastTransitionTime: "2026-11-29T15:19:32Z"
+      lastUpdateTime: "2026-11-29T15:19:32Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 1
+    updatedReplicas: 1
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"app","namespace":"lab4-dr-primary"},"spec":{"ports":[{"port":80,"targetPort":8080}],"selector":{"app":"lab4-dr"}}}
+    creationTimestamp: "2026-11-29T15:19:22Z"
+    name: app
+    namespace: lab4-dr-primary
+    resourceVersion: "17353"
+    uid: 4eef26c3-8368-4f24-b997-e6418ff22114
+  spec:
+    clusterIP: 10.109.252.34
+    clusterIPs:
+    - 10.109.252.34
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - port: 80
+      protocol: TCP
+      targetPort: 8080
+    selector:
+      app: lab4-dr
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: PersistentVolumeClaim
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"PersistentVolumeClaim","metadata":{"annotations":{},"name":"app-data","namespace":"lab4-dr-primary"},"spec":{"accessModes":["ReadWriteOnce"],"resources":{"requests":{"storage":"256Mi"}}}}
+      pv.kubernetes.io/bind-completed: "yes"
+      pv.kubernetes.io/bound-by-controller: "yes"
+      volume.beta.kubernetes.io/storage-provisioner: k8s.io/minikube-hostpath
+      volume.kubernetes.io/storage-provisioner: k8s.io/minikube-hostpath
+    creationTimestamp: "2026-11-29T15:19:22Z"
+    finalizers:
+    - kubernetes.io/pvc-protection
+    name: app-data
+    namespace: lab4-dr-primary
+    resourceVersion: "17350"
+    uid: d67dae29-cf99-4bfa-8595-a855aad93ae7
+  spec:
+    accessModes:
+    - ReadWriteOnce
+    resources:
+      requests:
+        storage: 256Mi
+    storageClassName: standard
+    volumeMode: Filesystem
+    volumeName: pvc-d67dae29-cf99-4bfa-8595-a855aad93ae7
+  status:
+    accessModes:
+    - ReadWriteOnce
+    capacity:
+      storage: 256Mi
+    conditions:
+    - lastProbeTime: null
+      lastTransitionTime: "2026-11-29T15:19:22Z"
+      message: A pod is currently referencing this PVC
+      reason: PodUsingPVC
+      status: "False"
+      type: Unused
+    phase: Bound
+- apiVersion: v1
+  data:
+    ca.crt: |
+      -----BEGIN CERTIFICATE-----
+      MIIDBjCCAe6gAwIBAgIBATANBgkqhkiG9w0BAQsFADAVMRMwEQYDVQQDEwptaW5p
+      a3ViZUNBMB4XDTI2MTEyNzE0NDQ1NVoXDTM2MTEyNTE0NDQ1NVowFTETMBEGA1UE
+      AxMKbWluaWt1YmVDQTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANYy
+      xk+TRKO44NGQq8LXbPg+z2uAcJAgDjOKMmLw2m4YGFaBqG/YtEsd0vE4wWPeFGfw
+      w0clqXyexIt8K0ukvImk3UdbfAX1GjtnazCJ2fJXntlkMzoeeF2FHDPFzgyB1Tam
+      5ApxWrMw7VhA1jxNfld7gWb5jre9IepV9ufB/z8Rxfet0dPO7Ac/7z+1sYlsKoT5
+      ZO3mxPtLvPhlraBCV6Ifven3SKmvZjvP+nd9FpUsljHx289k4K0Bpx6daOhVQaVS
+      qRc6UhN6IsQRfruAsWmoDTwhyTqACv0q/q8Rg7Fi0aXearC4aREFJ9TYNVxNaFZH
+      1DpTQm89DFp5rjczDgcCAwEAAaNhMF8wDgYDVR0PAQH/BAQDAgKkMB0GA1UdJQQW
+      MBQGCCsGAQUFBwMCBggrBgEFBQcDATAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQW
+      BBRSdDnMEDr7GwD51hjBE+n+YScN9jANBgkqhkiG9w0BAQsFAAOCAQEAtLJSjhYM
+      JXKKvvAHd0X6Za2BVohau7TTXplv+m4bPy2NsGslXa486R1xhjPCCYYeFtcmnvQy
+      ppHgY9UZQZ6qwY/qWhZn6R3pT0Av+lbbH9x8TiHK7uLb34bWgaUzwyJJ8jkKRdct
+      tD2ofPTTfryo0B9xbeKI1S5gDhI6x31t6akVMOwPcT03GYqnml3WefeOvVXG35Kh
+      dKYa2SoloXbcCXu/Vse1QbuMe5FVQu1Ls7JHg/RTqKi5IagaF0gJgPLzMQvs39H3
+      AdxssVzf1mPPA2z41ckqXvYIhS2hJK18A+40m9dath4xrtINgm8sERQhDTDEimqS
+      mqLZI8FIsvn0Sw==
+      -----END CERTIFICATE-----
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubernetes.io/description: Contains a CA bundle that can be used to verify the
+        kube-apiserver when using internal endpoints such as the internal service
+        IP or kubernetes.default.svc. No other usage is guaranteed across distributions
+        of Kubernetes clusters.
+    creationTimestamp: "2026-11-29T15:19:22Z"
+    name: kube-root-ca.crt
+    namespace: lab4-dr-primary
+    resourceVersion: "17331"
+    uid: a21dd075-303a-466a-a718-aecba2224fcc
+kind: List
+metadata:
+  resourceVersion: ""

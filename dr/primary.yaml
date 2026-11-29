@@ -1,0 +1,48 @@
+# Disaster recovery topology (pilot-light):
+#   lab4-dr-primary  - live site: app + persistent volume holding business data (notes.json)
+#   lab4-dr-standby  - recovery site: identical spec, replicas 0 (cheap) until failover
+#   lab4-dr          - stable entry point: ExternalName Service clients always use;
+#                      failover re-points it from primary to standby.
+apiVersion: v1
+kind: Namespace
+metadata: { name: lab4-dr-primary, labels: { dr-role: primary } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: app-data, namespace: lab4-dr-primary }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 256Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: app, namespace: lab4-dr-primary }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }        # RWO volume -> one writer at a time
+  selector: { matchLabels: { app: lab4-dr } }
+  template:
+    metadata: { labels: { app: lab4-dr } }
+    spec:
+      securityContext: { fsGroup: 10001 }
+      containers:
+        - name: app
+          image: lab4-app:v2
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: APP_COLOR, value: primary }
+            - { name: DATA_DIR, value: /data }
+          ports: [{ containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /ready, port: 8080 }, periodSeconds: 2 }
+          livenessProbe: { httpGet: { path: /health, port: 8080 }, periodSeconds: 5 }
+          volumeMounts: [{ name: data, mountPath: /data }]
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: app-data }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: app, namespace: lab4-dr-primary }
+spec:
+  selector: { app: lab4-dr }
+  ports: [{ port: 80, targetPort: 8080 }]

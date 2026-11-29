@@ -1,0 +1,15 @@
+# Disaster recovery topology (pilot-light):
+#   lab4-dr-primary  - live site: app + persistent volume holding business data (notes.json)
+#   lab4-dr-standby  - recovery site: identical spec, replicas 0 (cheap) until failover
+#   lab4-dr          - stable entry point: ExternalName Service clients always use;
+#                      failover re-points it from primary to standby.
+apiVersion: v1
+kind: Namespace
+metadata: { name: lab4-dr }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: app, namespace: lab4-dr }
+spec:
+  type: ExternalName
+  externalName: app.lab4-dr-primary.svc.cluster.local
