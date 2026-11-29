@@ -1,0 +1,89 @@
+# Blue-Green: two full, identical environments; the Service selector decides which one is live.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab4-bg
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-blue
+  namespace: lab4-bg
+  labels: { app: lab4, track: blue }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: lab4, track: blue }
+  template:
+    metadata:
+      labels: { app: lab4, track: blue }
+    spec:
+      containers:
+        - name: app
+          image: lab4-app:v1
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: APP_VERSION, value: v1 }
+            - { name: APP_COLOR, value: blue }
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /ready, port: 8080 }
+            periodSeconds: 2
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 96Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-green
+  namespace: lab4-bg
+  labels: { app: lab4, track: green }
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: lab4, track: green }
+  template:
+    metadata:
+      labels: { app: lab4, track: green }
+    spec:
+      containers:
+        - name: app
+          image: lab4-app:v2
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: APP_VERSION, value: v2 }
+            - { name: APP_COLOR, value: green }
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /ready, port: 8080 }
+            periodSeconds: 2
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 96Mi }
+---
+# Production service - users hit this. Switching = patching `track` in the selector.
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  namespace: lab4-bg
+spec:
+  selector: { app: lab4, track: blue }
+  ports: [{ port: 80, targetPort: 8080 }]
+---
+# Preview service - always points at the idle colour so it can be tested before go-live.
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-preview
+  namespace: lab4-bg
+spec:
+  selector: { app: lab4, track: green }
+  ports: [{ port: 80, targetPort: 8080 }]

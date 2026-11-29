@@ -1,0 +1,94 @@
+### Applying blue (v1) + green (v2) environments
+namespace/lab4-tools created
+pod/loadgen created
+namespace/lab4-bg created
+deployment.apps/app-blue created
+deployment.apps/app-green created
+service/app created
+service/app-preview created
+pod/loadgen condition met
+Waiting for deployment "app-blue" rollout to finish: 0 of 3 updated replicas are available...
+Waiting for deployment "app-blue" rollout to finish: 1 of 3 updated replicas are available...
+Waiting for deployment "app-blue" rollout to finish: 2 of 3 updated replicas are available...
+deployment "app-blue" successfully rolled out
+deployment "app-green" successfully rolled out
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                        READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES        SELECTOR
+deployment.apps/app-blue    3/3     3            3           38s   app          lab4-app:v1   app=lab4,track=blue
+deployment.apps/app-green   3/3     3            3           38s   app          lab4-app:v2   app=lab4,track=green
+
+NAME                  TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)   AGE   SELECTOR
+service/app           ClusterIP   10.105.248.251   <none>        80/TCP    38s   app=lab4,track=blue
+service/app-preview   ClusterIP   10.100.43.200    <none>        80/TCP    38s   app=lab4,track=green
+
+NAME                    ENDPOINTS                                           AGE
+endpoints/app           10.244.0.10:8080,10.244.0.12:8080,10.244.0.8:8080   38s
+endpoints/app-preview   10.244.0.11:8080,10.244.0.13:8080,10.244.0.7:8080   37s
+
+### Pre-release verification of GREEN through the preview service (no user impact)
+GET http://app-preview.lab4-bg.svc.cluster.local/health -> {"status": "ok"}
+GET http://app-preview.lab4-bg.svc.cluster.local/ -> {"app": "lab4", "version": "v2", "color": "green", "host": "app-green-5567f54c79-49kbb"}
+SMOKE PASS
+
+### Cut-over BLUE -> GREEN under continuous load (50 req/s for 30s)
+deployment "app-green" successfully rolled out
+[20:05:38.128] switching production: blue -> green
+service/app patched
+service/app-preview patched
+[20:05:39.141] production now -> green
+t+  1s v1:200=33
+t+  2s v1:200=37
+t+  3s v1:200=38
+t+  4s v1:200=41
+t+  5s v1:200=40
+t+  6s v1:200=40
+t+  7s v1:200=40
+t+  8s v1:200=40
+t+  9s v1:200=37
+t+ 10s v1:200=35
+t+ 11s v1:200=9 v2:200=22
+t+ 12s v2:200=38
+t+ 13s v2:200=36
+t+ 14s v2:200=41
+t+ 15s v2:200=34
+t+ 16s v2:200=38
+t+ 17s v2:200=35
+t+ 18s v2:200=36
+t+ 19s v2:200=31
+t+ 20s v2:200=34
+t+ 24s v2:200=18
+t+ 25s v2:200=36
+t+ 26s v2:200=38
+t+ 27s v2:200=41
+t+ 28s v2:200=41
+t+ 29s v2:200=39
+SUMMARY {"url": "http://app.lab4-bg.svc.cluster.local/", "total": 979, "ok": 979, "http_errors": 0, "conn_errors": 0, "by_version": {"v1": {"requests": 390, "errors": 0, "error_rate": 0.0}, "v2": {"requests": 589, "errors": 0, "error_rate": 0.0}}, "p50_ms": 5.1, "p95_ms": 14.2, "availability": 1.0}
+
+### Instant rollback GREEN -> BLUE under load
+deployment "app-blue" successfully rolled out
+[20:06:11.010] switching production: green -> blue
+service/app patched
+service/app-preview patched
+[20:06:12.053] production now -> blue
+t+  1s v2:200=39
+t+  2s v2:200=41
+t+  3s v2:200=38
+t+  9s v2:200=33
+t+ 11s v2:200=14
+t+ 12s v1:200=27 v2:200=7
+t+ 13s v1:200=39
+t+ 14s v1:200=36
+t+ 15s v1:200=39
+t+ 16s v1:200=38
+t+ 17s v1:200=39
+t+ 18s v1:200=38
+t+ 19s v1:200=36
+SUMMARY {"url": "http://app.lab4-bg.svc.cluster.local/", "total": 491, "ok": 491, "http_errors": 0, "conn_errors": 0, "by_version": {"v2": {"requests": 172, "errors": 0, "error_rate": 0.0}, "v1": {"requests": 319, "errors": 0, "error_rate": 0.0}}, "p50_ms": 5.0, "p95_ms": 14.1, "availability": 1.0}
+
+### Final state
+SERVICE       SELECTOR
+app           blue
+app-preview   green
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME   ENDPOINTS                                           AGE
+app    10.244.0.10:8080,10.244.0.12:8080,10.244.0.8:8080   98s

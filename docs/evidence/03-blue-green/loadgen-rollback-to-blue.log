@@ -1,0 +1,14 @@
+t+  1s v2:200=39
+t+  2s v2:200=41
+t+  3s v2:200=38
+t+  9s v2:200=33
+t+ 11s v2:200=14
+t+ 12s v1:200=27 v2:200=7
+t+ 13s v1:200=39
+t+ 14s v1:200=36
+t+ 15s v1:200=39
+t+ 16s v1:200=38
+t+ 17s v1:200=39
+t+ 18s v1:200=38
+t+ 19s v1:200=36
+SUMMARY {"url": "http://app.lab4-bg.svc.cluster.local/", "total": 491, "ok": 491, "http_errors": 0, "conn_errors": 0, "by_version": {"v2": {"requests": 172, "errors": 0, "error_rate": 0.0}, "v1": {"requests": 319, "errors": 0, "error_rate": 0.0}}, "p50_ms": 5.0, "p95_ms": 14.1, "availability": 1.0}

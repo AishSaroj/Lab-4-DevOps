@@ -1,0 +1,27 @@
+t+  1s v1:200=33
+t+  2s v1:200=37
+t+  3s v1:200=38
+t+  4s v1:200=41
+t+  5s v1:200=40
+t+  6s v1:200=40
+t+  7s v1:200=40
+t+  8s v1:200=40
+t+  9s v1:200=37
+t+ 10s v1:200=35
+t+ 11s v1:200=9 v2:200=22
+t+ 12s v2:200=38
+t+ 13s v2:200=36
+t+ 14s v2:200=41
+t+ 15s v2:200=34
+t+ 16s v2:200=38
+t+ 17s v2:200=35
+t+ 18s v2:200=36
+t+ 19s v2:200=31
+t+ 20s v2:200=34
+t+ 24s v2:200=18
+t+ 25s v2:200=36
+t+ 26s v2:200=38
+t+ 27s v2:200=41
+t+ 28s v2:200=41
+t+ 29s v2:200=39
+SUMMARY {"url": "http://app.lab4-bg.svc.cluster.local/", "total": 979, "ok": 979, "http_errors": 0, "conn_errors": 0, "by_version": {"v1": {"requests": 390, "errors": 0, "error_rate": 0.0}, "v2": {"requests": 589, "errors": 0, "error_rate": 0.0}}, "p50_ms": 5.1, "p95_ms": 14.2, "availability": 1.0}

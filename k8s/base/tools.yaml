@@ -1,0 +1,22 @@
+# Shared tooling namespace: a long-running pod (our own image, so no extra pulls)
+# from which scripts/loadgen.py generates in-cluster traffic.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab4-tools
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: loadgen
+  namespace: lab4-tools
+  labels: { app: loadgen }
+spec:
+  containers:
+    - name: loadgen
+      image: lab4-app:v1
+      imagePullPolicy: IfNotPresent
+      command: ["sleep", "infinity"]
+      resources:
+        requests: { cpu: 50m, memory: 32Mi }
+        limits: { cpu: 500m, memory: 128Mi }
