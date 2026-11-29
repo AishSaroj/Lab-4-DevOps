@@ -1,0 +1,50 @@
+# Minimal in-cluster Git server (git-daemon) so the GitOps demo is fully self-contained.
+# In a real setup the source of truth is the GitHub repo - see argocd/application-github.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab4-git
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: git-server
+  namespace: lab4-git
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: git-server }
+  template:
+    metadata:
+      labels: { app: git-server }
+    spec:
+      containers:
+        - name: git
+          image: alpine:3.20
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              apk add --no-cache git git-daemon >/dev/null
+              git config --global init.defaultBranch main
+              [ -d /srv/git/lab4-gitops.git ] || git init --bare /srv/git/lab4-gitops.git
+              git -C /srv/git/lab4-gitops.git config daemon.receivepack true
+              exec git daemon --reuseaddr --base-path=/srv/git --export-all --enable=receive-pack --verbose /srv/git
+          ports: [{ containerPort: 9418 }]
+          readinessProbe:
+            tcpSocket: { port: 9418 }
+            periodSeconds: 3
+          volumeMounts:
+            - { name: repos, mountPath: /srv/git }
+      volumes:
+        - name: repos
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: git-server
+  namespace: lab4-git
+spec:
+  selector: { app: git-server }
+  ports: [{ port: 9418, targetPort: 9418 }]

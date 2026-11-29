@@ -1,0 +1,27 @@
+# Argo CD Application: Git is the single source of truth for namespace lab4-gitops.
+#  automated.prune    - resources deleted from Git are deleted from the cluster
+#  automated.selfHeal - manual changes in the cluster (drift) are reverted to the Git state
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lab4-demo
+  namespace: argocd
+  finalizers: ["resources-finalizer.argocd.argoproj.io"]
+spec:
+  project: default
+  source:
+    repoURL: git://git-server.lab4-git.svc.cluster.local/lab4-gitops.git
+    targetRevision: main
+    path: apps/demo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: lab4-gitops
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff: { duration: 5s, factor: 2, maxDuration: 1m }

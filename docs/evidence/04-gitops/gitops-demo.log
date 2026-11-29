@@ -1,0 +1,69 @@
+### 1. Bootstrap: Git server + Argo CD reconciliation interval 15s (default 180s)
+deployment "git-server" successfully rolled out
+configmap/argocd-cm patched (no change)
+warning: in the working copy of 'apps/demo/deployment.yaml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/demo/kustomization.yaml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'apps/demo/service.yaml', LF will be replaced by CRLF the next time Git touches it
+    pushed f1e2ed9 to git://git-server.lab4-git/lab4-gitops.git
+f1e2ed9 Initial desired state: lab4-app v1, 2 replicas
+
+### 2. Register the Application (declarative) - Argo CD performs the first sync
+Warning: metadata.finalizers: "resources-finalizer.argocd.argoproj.io": prefer a domain-qualified finalizer name including a path (/) to avoid accidental conflicts with other finalizer writers
+application.argoproj.io/lab4-demo created
+    reconciled: initial sync -> 'Synced/Healthy' after 11805ms
+NAME                       READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES        SELECTOR
+deployment.apps/lab4-app   2/2     2            2           8s    app          lab4-app:v1   app=lab4-gitops
+
+NAME               TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)   AGE   SELECTOR
+service/lab4-app   ClusterIP   10.96.29.40   <none>        80/TCP    8s    app=lab4-gitops
+
+NAME                            READY   STATUS    RESTARTS   AGE   IP             NODE       NOMINATED NODE   READINESS GATES
+pod/lab4-app-765bc47f68-4jm4p   1/1     Running   0          8s    10.244.0.142   minikube   <none>           <none>
+pod/lab4-app-765bc47f68-t4mtw   1/1     Running   0          8s    10.244.0.143   minikube   <none>           <none>
+
+### 3. Change desired state IN GIT: v1 -> v2, replicas 2 -> 3 (no kubectl apply by the developer)
+warning: in the working copy of 'apps/demo/deployment.yaml', LF will be replaced by CRLF the next time Git touches it
+c868aa5 Release v2 and scale to 3 replicas
+    pushed c868aa5 to git://git-server.lab4-git/lab4-gitops.git
+    reconciled: deployment image from Git -> 'lab4-app:v2/3' after 18626ms
+Waiting for deployment "lab4-app" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "lab4-app" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "lab4-app" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "lab4-app" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "lab4-app" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "lab4-app" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "lab4-app" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "lab4-app" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "lab4-app" rollout to finish: 1 old replicas are pending termination...
+deployment "lab4-app" successfully rolled out
+    Argo CD: Synced/Healthy rev=c868aa5746ff9a6ac1a7e
+
+### 4. Drift: someone runs 'kubectl scale --replicas=6' by hand -> selfHeal reverts to Git (3)
+deployment.apps/lab4-app scaled
+    reconciled: replicas back to Git value -> '3' after 1651ms
+
+### 5. Drift: someone edits the live image to an unapproved tag -> reverted
+deployment.apps/lab4-app image updated
+    reconciled: image back to Git value -> 'lab4-app:v2' after 6408ms
+
+### 6. Disaster: someone deletes the Service -> recreated from Git
+service "lab4-app" deleted from lab4-gitops namespace
+    reconciled: service recreated -> 'lab4-app' after 5878ms
+
+### 7. Rollback = git revert (auditable), Argo CD converges back to v1/2 replicas
+9cfb3e6 Revert "Release v2 and scale to 3 replicas"
+    pushed 9cfb3e6 to git://git-server.lab4-git/lab4-gitops.git
+    reconciled: rollback to v1 -> 'lab4-app:v1/2' after 15330ms
+
+### 8. Audit trail
+Git history (source of truth):
+9cfb3e6 Revert "Release v2 and scale to 3 replicas"
+c868aa5 Release v2 and scale to 3 replicas
+f1e2ed9 Initial desired state: lab4-app v1, 2 replicas
+Argo CD sync history (revision -> deployedAt):
+f1e2ed94f6896181bb268010c0173632ef24c0c7  2026-11-29T15:16:24Z
+c868aa5746ff9a6ac1a7e990460ee5c8c8ace0cd  2026-11-29T15:16:51Z
+9cfb3e6501a4094ad3539fc601ebde20a3b0a46c  2026-11-29T15:17:36Z
+Final: Synced/Progressing rev=9cfb3e6501a4094ad
+NAME        SYNC STATUS   HEALTH STATUS
+lab4-demo   Synced        Progressing

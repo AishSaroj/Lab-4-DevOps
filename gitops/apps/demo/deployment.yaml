@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab4-app
+  labels: { app: lab4-gitops }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: lab4-gitops }
+  template:
+    metadata:
+      labels: { app: lab4-gitops }
+    spec:
+      containers:
+        - name: app
+          image: lab4-app:v1
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: APP_VERSION, value: v1 }
+            - { name: APP_COLOR, value: gitops }
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /ready, port: 8080 }
+            periodSeconds: 2
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { cpu: 200m, memory: 96Mi }
