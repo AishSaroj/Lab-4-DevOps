@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 dr/backups/*/data.tar.gz
 .gitops-push.bundle
+submission/html/
