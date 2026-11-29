@@ -1,0 +1,5 @@
+.gitops-work/
+.leak-test/
+__pycache__/
+*.pyc
+dr/backups/*/data.tar.gz
