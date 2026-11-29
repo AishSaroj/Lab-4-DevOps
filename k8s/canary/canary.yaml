@@ -1,0 +1,75 @@
+# Canary (replica-weighted): one Service selects BOTH tracks; traffic share ~= canary pods / total pods.
+# 10 pods total -> 1 canary pod = 10%, 3 = 30%, 5 = 50%, 10 = 100%.
+# scripts/canary.sh adjusts replicas step-by-step and rolls back on bad metrics.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab4-canary
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-stable
+  namespace: lab4-canary
+  labels: { app: lab4, track: stable }
+spec:
+  replicas: 10
+  selector:
+    matchLabels: { app: lab4, track: stable }
+  template:
+    metadata:
+      labels: { app: lab4, track: stable }
+    spec:
+      containers:
+        - name: app
+          image: lab4-app:v1
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: APP_VERSION, value: v1 }
+            - { name: APP_COLOR, value: stable }
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /ready, port: 8080 }
+            periodSeconds: 2
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { cpu: 200m, memory: 96Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-canary
+  namespace: lab4-canary
+  labels: { app: lab4, track: canary }
+spec:
+  replicas: 0
+  selector:
+    matchLabels: { app: lab4, track: canary }
+  template:
+    metadata:
+      labels: { app: lab4, track: canary }
+    spec:
+      containers:
+        - name: app
+          image: lab4-app:v2
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: APP_VERSION, value: v2 }
+            - { name: APP_COLOR, value: canary }
+            - { name: ERROR_RATE, value: "0" }
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /ready, port: 8080 }
+            periodSeconds: 2
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { cpu: 200m, memory: 96Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  namespace: lab4-canary
+spec:
+  selector: { app: lab4 }          # both stable and canary pods receive traffic
+  ports: [{ port: 80, targetPort: 8080 }]

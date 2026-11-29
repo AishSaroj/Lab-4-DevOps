@@ -1,0 +1,52 @@
+# Production-grade alternative: Argo Rollouts canary with automated Prometheus analysis.
+# (Requires the Argo Rollouts controller + Prometheus; the lab demo uses scripts/canary.sh,
+#  which implements the same step/analyse/rollback loop with plain Deployments.)
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: lab4-app
+  namespace: lab4-canary
+spec:
+  replicas: 10
+  selector:
+    matchLabels: { app: lab4-rollout }
+  template:
+    metadata:
+      labels: { app: lab4-rollout }
+    spec:
+      containers:
+        - name: app
+          image: lab4-app:v2
+          ports: [{ containerPort: 8080 }]
+  strategy:
+    canary:
+      steps:
+        - setWeight: 10
+        - pause: { duration: 2m }
+        - analysis: { templates: [{ templateName: error-rate }] }
+        - setWeight: 30
+        - pause: { duration: 2m }
+        - analysis: { templates: [{ templateName: error-rate }] }
+        - setWeight: 50
+        - pause: { duration: 5m }
+        - setWeight: 100
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: error-rate
+  namespace: lab4-canary
+spec:
+  metrics:
+    - name: error-rate
+      interval: 30s
+      count: 4
+      failureLimit: 1                  # rollback trigger: one bad sample aborts the rollout
+      successCondition: result[0] < 0.05
+      provider:
+        prometheus:
+          address: http://prometheus.monitoring.svc:9090
+          query: |
+            sum(rate(app_errors_total{color="canary"}[1m]))
+            /
+            sum(rate(app_requests_total{color="canary"}[1m]))

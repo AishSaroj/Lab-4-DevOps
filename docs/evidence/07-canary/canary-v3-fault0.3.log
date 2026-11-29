@@ -1,0 +1,10 @@
+=== Canary rollout of v3 (injected error rate=0.3) started 2026-11-29 20:20:44 ===
+Current stable: lab4-app:v2
+STEP   WEIGHT   PODS(c/s)  REQ(c)     ERR(c)     ERR(s)     P95ms      DECISION NOTE
+1/10   10%      1/9        18         33.33%     0.00%      119.9      ROLLBACK canary_err>5%,err_delta_vs_stable
+!!! ROLLBACK at 10% weight: canary_err>5%,err_delta_vs_stable. Stable restored to 10 pods, canary scaled to 0 in 57504 ms.
+Blast radius: only ~10% of traffic for 20s saw v3.
+NAME         READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES        SELECTOR
+app-canary   0/0     0            0           6m48s   app          lab4-app:v3   app=lab4,track=canary
+app-stable   10/10   10           10          6m48s   app          lab4-app:v2   app=lab4,track=stable
+RESULT: ROLLED_BACK

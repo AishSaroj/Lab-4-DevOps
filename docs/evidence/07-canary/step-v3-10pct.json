@@ -1,0 +1,1 @@
+{"url": "http://app.lab4-canary.svc.cluster.local/", "total": 244, "ok": 238, "http_errors": 6, "conn_errors": 0, "by_version": {"v3": {"requests": 18, "errors": 6, "error_rate": 0.3333}, "v2": {"requests": 226, "errors": 0, "error_rate": 0.0}}, "p50_ms": 33.4, "p95_ms": 119.9, "availability": 0.97541}

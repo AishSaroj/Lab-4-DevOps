@@ -1,0 +1,12 @@
+=== Canary rollout of v2 (injected error rate=0) started 2026-11-29 20:15:40 ===
+Current stable: lab4-app:v1
+STEP   WEIGHT   PODS(c/s)  REQ(c)     ERR(c)     ERR(s)     P95ms      DECISION NOTE
+1/10   10%      1/9        57         0.00%      0.00%      47.6       PROMOTE  healthy
+3/10   30%      3/7        182        0.00%      0.00%      53.2       PROMOTE  healthy
+5/10   50%      5/5        314        0.00%      0.00%      21.2       PROMOTE  healthy
+10/10  100%     10/0       606        0.00%      0.00%      30.4       PROMOTE  healthy
+=== v2 PROMOTED to 100% and is now the stable track ===
+NAME         READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES        SELECTOR
+app-canary   0/0     0            0           4m58s   app          lab4-app:v2   app=lab4,track=canary
+app-stable   10/10   10           10          4m58s   app          lab4-app:v2   app=lab4,track=stable
+RESULT: PROMOTED
